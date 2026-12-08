@@ -1,0 +1,39 @@
+.zsa-capture-btn {
+  position: absolute;
+  z-index: 2147483647;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 999px;
+  background: #7c3aed;
+  color: #fff;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.zsa-capture-btn:disabled { opacity: 0.7; cursor: progress; }
+.zsa-mode {
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.2);
+}
+.zsa-mode-openai, .zsa-mode-gemini { background: #f59e0b; color: #1f1300; }
+
+.zsa-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  max-width: 90%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #18181b;
+  color: #fafafa;
+  font: 13px/1.4 system-ui, sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+.zsa-toast-error { background: #991b1b; }

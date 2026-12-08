@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>Story Archive 설정</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <h1>Story Archive 설정</h1>
+
+    <section>
+      <h2>분석 모드</h2>
+      <p id="current-mode" class="mode"></p>
+      <p class="hint">
+        기본은 <b>규칙 기반 분석</b>이에요. 외부로 아무것도 전송하지 않고, API 키 없이 모든 기능을 쓸 수 있어요.
+        AI 분석을 켜면 요약·인물·관계 추출이 더 정확해지고, 실패하면 자동으로 규칙 기반으로 돌아가요.
+      </p>
+    </section>
+
+    <form id="ai-form">
+      <section>
+        <h2>AI 분석 (선택)</h2>
+        <label class="toggle"><input type="checkbox" id="aiEnabled" /> AI 분석 사용</label>
+
+        <div id="ai-fields">
+          <label>제공자
+            <select id="provider">
+              <option value="openai">OpenAI</option>
+              <option value="gemini">Google Gemini</option>
+            </select>
+          </label>
+          <label>API 키
+            <input type="password" id="apiKey" autocomplete="off" placeholder="sk-… 또는 AIza…" />
+          </label>
+          <label>모델 (비우면 기본값)
+            <input type="text" id="model" placeholder="" />
+          </label>
+
+          <div class="consent">
+            <h3>외부 전송 안내</h3>
+            <ul>
+              <li><b>전송되는 것:</b> 내가 드래그해서 저장을 누른 텍스트(최대 2,000자)와, 이 방에서 이미 기록된 등장인물 이름 목록</li>
+              <li><b>전송되지 않는 것:</b> 나머지 대화 전체, 채팅방 주소, 프로필 정보, 다른 방의 기록</li>
+              <li><b>받는 곳:</b> 선택한 제공자(OpenAI 또는 Google)의 API. 해당 회사의 데이터 정책이 적용돼요.</li>
+              <li>제타 이용약관과 각 제공자의 정책을 확인하고 사용하세요. 언제든 이 화면에서 끌 수 있어요.</li>
+            </ul>
+            <label class="toggle"><input type="checkbox" id="consent" /> 위 내용을 확인했고, 선택한 텍스트를 외부 API로 보내는 데 동의합니다</label>
+          </div>
+        </div>
+      </section>
+
+      <div class="row">
+        <button type="submit" class="primary">저장</button>
+        <button type="button" id="test">연결 테스트</button>
+        <button type="button" id="clear-key">키 삭제</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+    </form>
+
+    <section>
+      <h2>데이터</h2>
+      <p class="hint">기록은 이 브라우저(chrome.storage.local)에만 저장되고 동기화되지 않아요.</p>
+      <button type="button" id="wipe" class="danger">모든 아카이브 삭제</button>
+    </section>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

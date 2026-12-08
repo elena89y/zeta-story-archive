@@ -1,0 +1,10 @@
+{
+  "name": "zeta-story-archive",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "제타 스토리 아카이브 크롬 익스텐션",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

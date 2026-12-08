@@ -1,0 +1,22 @@
+:root { color-scheme: dark; }
+body { max-width: 640px; margin: 32px auto; padding: 0 16px; background: #121214; color: #ececf1; font: 14px/1.6 system-ui, sans-serif; }
+h1 { font-size: 20px; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+h3 { font-size: 13px; margin: 0 0 4px; }
+section { background: #1c1c20; border: 1px solid #2c2c33; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+label { display: grid; gap: 4px; margin: 10px 0; color: #b4b4bf; font-size: 13px; }
+label.toggle { display: flex; align-items: center; gap: 8px; color: #ececf1; }
+input[type='text'], input[type='password'], select { font: inherit; color: #ececf1; background: #121214; border: 1px solid #2c2c33; border-radius: 8px; padding: 7px 9px; }
+.consent { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #2a1d07; border: 1px solid #78350f; }
+.consent ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.hint { color: #9a9aa6; margin: 4px 0; }
+.mode { font-weight: 700; margin: 0 0 6px; }
+.mode.ai { color: #f59e0b; }
+.mode.rule { color: #93c5fd; }
+.row { display: flex; gap: 8px; }
+button { font: inherit; color: #ececf1; background: #2c2c33; border: 1px solid #2c2c33; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+button.primary { background: #7c3aed; border-color: #7c3aed; }
+button.danger { background: #7f1d1d; border-color: #7f1d1d; }
+.status { min-height: 1.6em; }
+.status.ok { color: #86efac; }
+.status.error { color: #fca5a5; }

@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Zeta Story Archive",
+  "version": "1.0.0",
+  "description": "제타 스토리의 중요한 장면을 구조화해 기록하고, 고정한 기억을 *지문*으로 다시 불러오는 아카이브",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "sidePanel", "contextMenus"],
+  "host_permissions": [
+    "https://zeta-ai.io/*",
+    "https://frame.pingpong.ai/*"
+  ],
+  "optional_host_permissions": [
+    "https://api.openai.com/*",
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://frame.pingpong.ai/v2/*"],
+      "js": ["src/content/frame.js"],
+      "css": ["src/content/frame.css"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "side_panel": {
+    "default_path": "src/sidepanel/sidepanel.html"
+  },
+  "options_page": "src/options/options.html",
+  "action": {
+    "default_title": "Story Archive 열기"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
