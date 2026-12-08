@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Zeta Story Archive",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "제타 스토리의 중요한 장면을 구조화해 기록하고, 고정한 기억을 *지문*으로 다시 불러오는 아카이브",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "sidePanel", "contextMenus"],

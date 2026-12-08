@@ -98,16 +98,27 @@
    * 클릭한 위치에서 "메시지 한 덩어리"를 찾는다. 제타의 클래스명에 의존하지 않는 휴리스틱:
    * 위로 올라가다가 (a) 배경색이 있는 요소(말풍선) 또는 (b) 화면 폭의 85% 이상인 요소(지문 줄)를 만나면 멈춘다.
    */
+  function textOutsideButtons(el) {
+    let text = el.innerText;
+    el.querySelectorAll('button, [role="button"]').forEach((b) => (text = text.replace(b.innerText, '')));
+    return text.trim();
+  }
+
   function findMessageBlock(target) {
     if (!(target instanceof Element) || isOurs(target)) return null;
+    if (target.closest('button, [role="button"]')) return null; // 버튼 위는 메시지가 아니다
     const frameWidth = document.documentElement.clientWidth;
     let el = target;
     while (el && el !== document.body) {
       const bg = getComputedStyle(el).backgroundColor;
       const hasBg = bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg);
       const wide = el.getBoundingClientRect().width >= frameWidth * 0.85;
-      // 버튼만 있는 줄(재생성 ↻ 등)을 메시지로 오인하지 않도록 글자 수와 높이를 함께 본다
-      if ((hasBg || wide) && el.innerText.trim().length >= 15 && el.getBoundingClientRect().height >= 24) break;
+      // 버튼만 있는 줄(재생성 ↻ 등)은 메시지가 아니다. 길이·높이로 거르면 짧은 대사("Go ahead.")까지 빠지므로
+      // 버튼 안의 글자를 뺀 실제 텍스트가 있는지로 판단한다
+      const hasText = textOutsideButtons(el).length >= 2;
+      if ((hasBg || wide) && hasText) break;
+      // 텍스트 없는 줄 전체를 지나쳐 위로 올라가면 대화 목록 전체를 잡게 되므로 여기서 멈춘다
+      if (wide && !hasText) return null;
       el = el.parentElement;
     }
     if (!el || el === document.body) return null;

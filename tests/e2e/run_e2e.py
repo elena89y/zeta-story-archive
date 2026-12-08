@@ -116,6 +116,18 @@ def main():
         archive = sw.evaluate("async () => (await chrome.storage.local.get('archive:test-room-1234'))['archive:test-room-1234']")
         first = archive["entries"][0]["sourceText"]
         results.append(("클릭 → 말풍선 전체(두 문단) 저장", "옥상" in first and "약속이야" in first, first.replace("\n", " / ")))
+        # 짧은 메시지도 저장되고, 버튼만 있는 줄은 메시지로 잡히지 않아야 한다
+        toast = click_capture(page, chat, "m2")
+        results.append(("짧은 메시지(Go ahead.)도 클릭 저장", "저장됨" in toast, toast))
+        sw.evaluate("""async () => { const k='archive:test-room-1234'; const a=(await chrome.storage.local.get(k))[k]; a.entries.pop(); await chrome.storage.local.set({[k]: a}); }""")
+        box = chat.locator("#btnrow").bounding_box()
+        page.mouse.move(box["x"] + 20, box["y"] + box["height"] / 2)
+        page.wait_for_timeout(200)
+        results.append(("버튼만 있는 줄 → 아무것도 표시 안 함(목록 전체도 X)", chat.locator(".zsa-hover").count() == 0, chat.locator(".zsa-hover").count()))
+        bbox = chat.locator("#btnrow button").bounding_box()
+        page.mouse.move(bbox["x"] + 5, bbox["y"] + 5)
+        page.wait_for_timeout(200)
+        results.append(("버튼 위 → 메시지로 표시 안 함", chat.locator(".zsa-hover").count() == 0, chat.locator(".zsa-hover").count()))
         partial = archive["entries"][1]["sourceText"]
         results.append(("드래그 → 선택한 부분만 저장", 5 <= len(partial) < len(chat.inner_text("#n1")), partial))
 
