@@ -3,15 +3,39 @@
   <head>
     <meta charset="utf-8" />
     <style>
-      body { margin: 0; padding: 16px; background: #18181b; color: #e4e4e7; font: 14px/1.6 sans-serif; }
-      .msg { margin: 10px 0; padding: 10px; border-radius: 10px; background: #27272a; }
+      /* 실제 제타처럼: 텍스트 선택 차단, 내부 컨테이너 스크롤, 말풍선(배경색) + 지문 줄(배경 없음) */
+      html, body { margin: 0; height: 100%; }
+      body { background: #18181b; color: #e4e4e7; font: 14px/1.6 sans-serif; user-select: none; -webkit-user-select: none; }
+      #list { position: absolute; inset: 0 0 90px 0; overflow-y: auto; padding: 16px; }
+      .row { margin: 12px 0; }
+      .bubble { max-width: 78%; padding: 10px 12px; border-radius: 12px; background: #27272a; transition: transform 0.2s; }
+      .bubble p { margin: 0 0 8px; }
+      .narration { color: #a1a1aa; font-style: italic; }
       textarea { position: fixed; bottom: 12px; left: 12px; width: 440px; height: 60px; }
     </style>
   </head>
   <body>
-    <div class="msg" id="m1">*방과 후, 옥상.* 서혁이 난간에 기대 웃었다. "내일도 여기서 기다릴게. 약속이야."</div>
-    <div class="msg" id="m2">*다음 날 아침, 교실.* 서혁은 나를 보자마자 고개를 돌렸다. 차갑게 굳은 얼굴이었다.</div>
-    <div class="msg" id="m3">사실은 서혁이 학생회장의 비밀 경호원이라는 설정이 밝혀졌다.</div>
+    <div id="list">
+      <div class="row"><div class="bubble" id="m1"><p>*방과 후, 옥상.* 서혁이 난간에 기대 웃었다.</p><p>"내일도 여기서 기다릴게. 약속이야."</p></div></div>
+      <div class="row narration" id="n1">*다음 날 아침, 교실.* 서혁은 나를 보자마자 고개를 돌렸다. 차갑게 굳은 얼굴이었다.</div>
+      <div class="row"><div class="bubble" id="m3"><p>사실은 서혁이 학생회장의 비밀 경호원이라는 설정이 밝혀졌다.</p></div></div>
+    </div>
     <textarea id="input" placeholder="Enter text"></textarea>
+    <script>
+      // 제타의 "스와이프 재생성" 흉내: 말풍선 위에서 누르고 끌면 말풍선이 밀리고, 텍스트 선택·우클릭은 막힌다
+      window.swiped = 0;
+      document.getElementById('list').addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const bubble = e.target.closest('.bubble');
+        if (!bubble) return;
+        const startX = e.clientX;
+        const move = (ev) => { bubble.style.transform = `translateX(${Math.min(0, ev.clientX - startX)}px)`; };
+        const up = () => { if (bubble.style.transform) window.swiped++; bubble.style.transform = ''; removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+        addEventListener('pointermove', move);
+        addEventListener('pointerup', up);
+      });
+      document.addEventListener('mousedown', (e) => e.preventDefault());
+      document.addEventListener('contextmenu', (e) => e.preventDefault());
+    </script>
   </body>
 </html>

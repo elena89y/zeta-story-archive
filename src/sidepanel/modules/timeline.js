@@ -97,7 +97,7 @@ export const timeline = {
   title: '타임라인',
   render({ archive, actions }) {
     if (archive.entries.length === 0) {
-      return h('p', { class: 'hint' }, '채팅에서 기억하고 싶은 부분을 드래그한 뒤 📌 아카이브 버튼을 누르세요. (우클릭 메뉴 "Story Archive에 저장"도 가능)');
+      return h('p', { class: 'hint' }, '위의 📌 수집 모드 켜기를 누르고, 채팅에서 기억할 말풍선을 클릭(전체)하거나 드래그(일부)하세요.');
     }
     const filters = h(
       'div',

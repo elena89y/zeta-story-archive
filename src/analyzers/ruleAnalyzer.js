@@ -12,10 +12,12 @@ const KEYWORDS = {
 const POSITIVE = ['웃', '미소', '고마', '설레', '안아', '손을 잡', '다정', '얼굴이 붉', 'smile', 'laugh', 'blush', 'thank', 'hug'];
 const NEGATIVE = ['화가', '화를', '짜증', '무시', '노려', '울었', '눈물', '차갑', '밀어', 'angry', 'glare', 'cry', 'ignore', 'cold'];
 
+// 한 글자 장소(방·집·성·역)는 "방과 후", "집중", "성격", "역할"처럼 오탐이 많아 두 글자 이상 표현만 쓴다
 const PLACES = [
-  '교실', '옥상', '복도', '운동장', '도서관', '학교', '기숙사', '카페', '편의점', '집', '방', '거실', '부엌',
-  '병원', '공원', '거리', '골목', '역', '회사', '사무실', '궁', '성', '숲', '바다', '해변', '식당', '술집', '차 안',
-  'classroom', 'rooftop', 'hallway', 'library', 'school', 'cafe', 'home', 'hospital', 'park', 'street', 'office', 'castle', 'forest', 'beach',
+  '교실', '옥상', '복도', '운동장', '도서관', '학교', '기숙사', '카페', '편의점', '거실', '부엌', '내 방', '방 안', '집 앞', '집에서',
+  '병원', '공원', '거리', '골목', '지하철역', '회사', '사무실', '궁전', '숲', '바다', '해변', '식당', '술집', '차 안',
+  'classroom', 'rooftop', 'hallway', 'corridor', 'cafeteria', 'library', 'gym', 'dorm', 'bedroom', 'bathroom',
+  'school', 'cafe', 'home', 'hospital', 'park', 'street', 'office', 'castle', 'forest', 'beach',
 ];
 
 const TIME_PATTERNS = [
@@ -26,7 +28,9 @@ const TIME_PATTERNS = [
   /\b(morning|noon|afternoon|evening|night|midnight|dawn|after school|next day)\b/i,
 ];
 
-const STOPWORDS = new Set(['나', '너', '그', '그녀', '우리', '당신', '오늘', '지금', '여기', 'I', 'You', 'The', 'He', 'She', 'We']);
+const STOPWORDS = new Set(['나', '너', '그', '그녀', '우리', '당신', '오늘', '지금', '여기', 'I', 'You', 'The', 'He', 'She', 'We', 'Not', 'Like']);
+// 제타의 기본 사용자 이름. 등장인물이 아니라 관계의 '나'에 해당하므로 인물 목록에서 뺀다
+const USER_NAMES = new Set(['Guest', '게스트']);
 
 /** 텍스트에서 첫 번째 일치 키워드를 찾는다. */
 const findKeyword = (text, list) => list.find((k) => text.toLowerCase().includes(k.toLowerCase())) || null;
@@ -42,16 +46,29 @@ function detectType(text, hasQuote) {
 }
 
 function detectCharacters(text, knownCharacters) {
-  const found = new Set();
+  const found = [];
+  const add = (name) => {
+    if (!name || STOPWORDS.has(name) || USER_NAMES.has(name)) return;
+    // "Joo Yihyun"이 이미 있으면 "Yihyun"이나 "Joo"는 같은 사람으로 본다
+    const full = [...found, ...knownCharacters].find((n) => n !== name && n.split(' ').includes(name));
+    const value = full || name;
+    if (!found.includes(value)) found.push(value);
+  };
   // 1) 이미 아카이브에 등장한 인물 이름 우선 매칭
-  knownCharacters.forEach((name) => text.includes(name) && found.add(name));
+  knownCharacters.filter((name) => text.includes(name)).forEach(add);
   // 2) "이름: 대사" 또는 멀티 캐릭터 문법 "@이름:"
-  for (const m of text.matchAll(/(?:^|\n)\s*@?([가-힣A-Za-z]{1,10})\s*[:：]/g)) found.add(m[1]);
-  // 3) 영어 대문자 이름
-  // (한국어 이름은 조사 때문에 오탐이 많아 자동 추출하지 않는다. 사용자가 한 번 수정하면 1번 규칙으로 계속 잡힌다.)
-  //    문장 첫 단어(The, Who...)는 제외하려고 소문자/쉼표 뒤에 오는 경우만 인정
-  for (const m of text.matchAll(/(?<=[a-z,] )([A-Z][a-z]{2,12})\b/g)) found.add(m[1]);
-  return [...found].filter((n) => !STOPWORDS.has(n)).slice(0, 6);
+  for (const m of text.matchAll(/(?:^|\n)\s*@?([가-힣A-Za-z]{1,10})\s*[:：]/g)) add(m[1]);
+  // 3) 영어 성+이름 (Joo Yihyun, Park Sohyun) → 한 사람으로
+  for (const m of text.matchAll(/\b([A-Z][a-z]{1,12} [A-Z][a-z]{1,12})\b/g)) add(m[1]);
+  // 4) 문장 중간의 영어 대문자 단어. 문장 첫 단어(The, Who...)는 제외하려고 소문자/쉼표 뒤에 오는 경우만 인정
+  //    (한국어 이름은 조사 때문에 오탐이 많아 자동 추출하지 않는다. 사용자가 한 번 수정하면 1번 규칙으로 계속 잡힌다.)
+  for (const m of text.matchAll(/(?<=[a-z,] )([A-Z][a-z]{2,12})\b/g)) add(m[1]);
+  return found.slice(0, 6);
+}
+
+/** 장소: 한국어는 포함 여부, 영어는 소문자 단어 단위로만 찾는다 (이름 "Park"을 장소 park로 오인하지 않게) */
+function detectLocation(text) {
+  return PLACES.find((place) => (/[가-힣]/.test(place) ? text.includes(place) : new RegExp(`\\b${place}\\b`).test(text))) || null;
 }
 
 function detectTime(text) {
@@ -88,7 +105,7 @@ export function analyzeWithRules(text, context = {}) {
   const quote = text.match(/["“]([^"“”]{2,160})["”]/);
   const type = detectType(text, Boolean(quote));
   const characters = detectCharacters(text, knownCharacters);
-  const location = findKeyword(text, PLACES);
+  const location = detectLocation(text);
 
   const tags = [];
   if (type !== 'event') tags.push(type);

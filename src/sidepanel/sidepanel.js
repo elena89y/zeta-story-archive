@@ -9,6 +9,7 @@ import { DEFAULT_MODELS } from '../analyzers/llmAnalyzer.js';
 const app = document.getElementById('app');
 const modeEl = document.getElementById('mode');
 const noticeEl = document.getElementById('notice');
+const linkEl = document.getElementById('link');
 
 let tab = null;
 let roomId = null;
@@ -67,6 +68,41 @@ const actions = {
   },
 };
 
+/** 제타 채팅 iframe 안의 콘텐츠 스크립트가 살아 있는지 확인하고, 수집 모드 버튼을 그린다 */
+async function renderLink() {
+  if (!roomId) return linkEl.replaceChildren();
+  const res = await chrome.tabs.sendMessage(tab.id, { type: 'PING' }).catch(() => null);
+  if (!res?.ok) {
+    linkEl.className = 'link bad';
+    linkEl.textContent = '채팅 화면과 연결되지 않았어요 — 제타 탭을 새로고침해 주세요';
+    return;
+  }
+  drawLink(res.version, res.collecting);
+}
+
+function drawLink(version, collecting) {
+  linkEl.className = `link ok ${collecting ? 'collecting' : ''}`;
+  linkEl.replaceChildren(
+    h('span', {}, collecting ? '수집 중 · 말풍선 클릭 = 전체, 드래그 = 일부' : `채팅 연결됨 (v${version})`),
+    h(
+      'button',
+      { class: collecting ? 'primary' : '', onclick: () => setCollect(!collecting, version) },
+      collecting ? '수집 모드 끄기' : '📌 수집 모드 켜기',
+    ),
+  );
+}
+
+async function setCollect(on, version) {
+  const res = await chrome.tabs.sendMessage(tab.id, { type: 'SET_COLLECT', on }).catch(() => null);
+  if (!res?.ok) return notify('채팅 화면과 연결되지 않았어요. 제타 탭을 새로고침해 주세요.', true);
+  drawLink(version, res.collecting);
+}
+
+// 채팅에서 Esc로 끈 경우 버튼 상태를 맞춘다
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg.type === 'COLLECT_STATE') renderLink();
+});
+
 async function render() {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   roomId = roomIdFromUrl(tab?.url);
@@ -80,6 +116,7 @@ async function render() {
 
   const archive = await getArchive(roomId);
   renderMode(settings, archive);
+  renderLink();
 
   app.replaceChildren(
     ...MODULES.map((mod) =>
@@ -93,6 +130,6 @@ document.getElementById('open-settings').addEventListener('click', () => chrome.
 // 저장소 변경(새 기록, 설정 변경), 탭 전환, 방 이동 시 다시 그린다
 chrome.storage.onChanged.addListener(() => render());
 chrome.tabs.onActivated.addListener(() => render());
-chrome.tabs.onUpdated.addListener((_id, info) => info.url && render());
+chrome.tabs.onUpdated.addListener((_id, info) => (info.url || info.status === 'complete') && render());
 
 render();

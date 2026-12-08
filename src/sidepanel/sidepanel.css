@@ -23,6 +23,11 @@ input, select, textarea { width: 100%; font: inherit; color: var(--text); backgr
 .mode-rule { background: #1e293b; color: #93c5fd; }
 .mode-ai { background: #422006; color: var(--ai); }
 .mode-warn { background: #3f1d1d; color: #fca5a5; }
+.link { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 10px; padding: 6px 6px 6px 10px; border-radius: 8px; font-size: 12px; }
+.link button { flex-shrink: 0; font-size: 12px; }
+.link.collecting { background: #2e1065; color: #ddd6fe; }
+.link.ok { background: #14301f; color: #86efac; }
+.link.bad { background: #3f1d1d; color: #fca5a5; }
 .fallback-note { margin-top: 4px; font-weight: 400; color: #fca5a5; }
 .notice { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 5; padding: 8px 10px; border-radius: 8px; background: #14532d; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); }
 .notice[hidden] { display: none; }

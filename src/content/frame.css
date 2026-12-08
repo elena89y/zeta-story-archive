@@ -1,5 +1,35 @@
+/* 수집 모드가 켜져 있는 동안만 보이는 표시. 클릭은 통과시켜 아래 메시지를 가리지 않는다 */
+.zsa-badge {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  z-index: 2147483646;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(124, 58, 237, 0.85);
+  color: #fff;
+  font: 600 11px/1.3 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 수집 모드: 제타가 막아둔 텍스트 선택을 다시 허용 */
+html.zsa-collecting,
+html.zsa-collecting * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  cursor: crosshair;
+}
+html.zsa-collecting .zsa-ui,
+html.zsa-collecting .zsa-ui * { cursor: pointer; }
+
+.zsa-hover { outline: 2px dashed #a78bfa !important; outline-offset: 3px; border-radius: 6px; }
+.zsa-flash { outline: 2px solid #f59e0b !important; outline-offset: 3px; }
+
+/* 드래그 선택 → 부분 저장 버튼 */
 .zsa-capture-btn {
-  position: absolute;
+  position: fixed;
   z-index: 2147483647;
   display: inline-flex;
   align-items: center;

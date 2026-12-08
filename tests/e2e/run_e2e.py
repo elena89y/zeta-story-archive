@@ -1,9 +1,11 @@
 """
 실제 Chrome에 익스텐션을 로드해 제타와 같은 구조(부모 페이지 + 교차 출처 iframe)의 목업에서 전체 흐름을 검증한다.
+목업 iframe은 실제 제타처럼 텍스트 선택·우클릭을 막고, 말풍선 드래그를 "스와이프"로 가로챈다.
 
 실행:  pip install playwright && python tests/e2e/run_e2e.py
 시나리오:
-  1) API 키 없음  → 규칙 기반으로 저장, 사이드패널 모드 표시 확인
+  0) 수집 모드 OFF → 드래그가 제타 스와이프로 처리되고 저장 버튼이 뜨지 않음 (제타 동작 재현 확인)
+  1) API 키 없음  → 수집 모드에서 말풍선 클릭(전체) / 드래그(부분) 저장, 규칙 기반
   2) API 장애      → 잘못된 키 + 401 응답 → 규칙 기반 대체 배지 확인
   2-b) API 정상    → 200 응답 → AI 분석 결과로 저장
   3) 기억 불러오기 → 고정한 기억이 iframe 입력창에 *지문*으로 들어가는지 확인
@@ -22,23 +24,36 @@ OUT.mkdir(parents=True, exist_ok=True)
 ROOM_URL = "https://zeta-ai.io/ko/rooms/test-room-1234"
 
 
-def select_and_capture(frame, msg_id):
-    """메시지 텍스트를 드래그 선택한 것처럼 만들고 📌 버튼 클릭"""
-    frame.evaluate(
-        """id => {
-          const el = document.getElementById(id);
-          const r = document.createRange(); r.selectNodeContents(el);
-          const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-          el.dispatchEvent(new MouseEvent('mouseup', {bubbles: true}));
-        }""",
-        msg_id,
-    )
-    frame.wait_for_selector(".zsa-capture-btn")
-    label = frame.inner_text(".zsa-capture-btn")
-    frame.click(".zsa-capture-btn")
-    toast = frame.wait_for_selector(".zsa-toast").inner_text()
-    frame.wait_for_selector(".zsa-toast", state="detached", timeout=6000)
-    return label, toast
+def wait_toast(chat):
+    toast = chat.wait_for_selector(".zsa-toast").inner_text()
+    chat.wait_for_selector(".zsa-toast", state="detached", timeout=6000)
+    return toast
+
+
+def click_capture(page, chat, el_id):
+    """수집 모드에서 말풍선을 실제 마우스로 클릭 → 메시지 전체 저장"""
+    box = chat.locator(f"#{el_id}").bounding_box()
+    page.mouse.click(box["x"] + 30, box["y"] + box["height"] / 2)
+    return wait_toast(chat)
+
+
+def drag(page, chat, el_id):
+    """요소의 왼쪽 위에서 가운데까지 실제 마우스로 드래그"""
+    box = chat.locator(f"#{el_id}").bounding_box()
+    y = box["y"] + 14
+    page.mouse.move(box["x"] + 14, y)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * 0.6, y, steps=8)
+    page.mouse.up()
+
+
+def drag_capture(page, chat, el_id):
+    """수집 모드에서 드래그 → 부분 저장 버튼 → 저장"""
+    drag(page, chat, el_id)
+    btn = chat.wait_for_selector(".zsa-capture-btn", timeout=3000)
+    label = btn.inner_text()
+    btn.click()
+    return label, wait_toast(chat)
 
 
 def main():
@@ -69,24 +84,51 @@ def main():
         page.goto(ROOM_URL)
         chat = next(f for f in page.frames if "frame.pingpong.ai" in f.url)
 
-        # ---- 1) API 키 없음: 규칙 기반 ----
-        label, toast = select_and_capture(chat, "m1")
-        results.append(("키 없음 → 버튼에 규칙 분석 표시", "규칙 분석" in label, label))
-        results.append(("키 없음 → 규칙 분석으로 저장", "규칙 분석" in toast, toast))
-        select_and_capture(chat, "m2")
+        # 사이드패널: 현재 탭을 제타 방으로 인식하도록 tabs.query만 테스트용으로 대체
+        room_tab_id = sw.evaluate("async () => (await chrome.tabs.query({url: 'https://zeta-ai.io/*'}))[0].id")
+        panel = ctx.new_page()
+        panel.set_viewport_size({"width": 380, "height": 900})
+        panel.add_init_script(
+            f"""const _q = chrome.tabs.query.bind(chrome.tabs);
+                chrome.tabs.query = async () => [await chrome.tabs.get({room_tab_id})];"""
+        )
+        panel.goto(f"chrome-extension://{ext_id}/src/sidepanel/sidepanel.html")
+
+        # ---- 0) 수집 모드 OFF: 제타처럼 드래그가 스와이프로 가로채짐 ----
+        drag(page, chat, "m1")
+        page.wait_for_timeout(400)
+        swiped = chat.evaluate("window.swiped")
+        results.append(("모드 OFF → 드래그는 제타 스와이프로 처리", swiped >= 1 and chat.locator(".zsa-capture-btn").count() == 0, f"swiped={swiped}"))
+
+        # ---- 1) API 키 없음: 수집 모드에서 클릭(전체) / 드래그(부분) ----
+        panel.wait_for_selector("#link.ok")
+        panel.click("text=수집 모드 켜기")
+        badge = chat.wait_for_selector(".zsa-badge").inner_text()
+        results.append(("사이드패널 버튼 → 채팅에 수집 중 표시", "수집 중" in badge, badge))
+        results.append(("사이드패널 버튼이 끄기로 바뀜", panel.locator("text=수집 모드 끄기").count() == 1, panel.inner_text("#link").replace("\n", " ")))
+        toast = click_capture(page, chat, "m1")
+        results.append(("키 없음 → 말풍선 클릭으로 규칙 분석 저장", "규칙 분석" in toast, toast))
+        label, toast = drag_capture(page, chat, "n1")
+        results.append(("키 없음 → 드래그 버튼에 규칙 분석 표시", "규칙 분석" in label, label.replace("\n", " ")))
+        results.append(("모드 ON → 스와이프 차단됨", chat.evaluate("window.swiped") == swiped, chat.evaluate("window.swiped")))
         page.screenshot(path=OUT / "1_capture_in_chat.png")
+
+        archive = sw.evaluate("async () => (await chrome.storage.local.get('archive:test-room-1234'))['archive:test-room-1234']")
+        first = archive["entries"][0]["sourceText"]
+        results.append(("클릭 → 말풍선 전체(두 문단) 저장", "옥상" in first and "약속이야" in first, first.replace("\n", " / ")))
+        partial = archive["entries"][1]["sourceText"]
+        results.append(("드래그 → 선택한 부분만 저장", 5 <= len(partial) < len(chat.inner_text("#n1")), partial))
 
         # ---- 2) API 장애: AI 켜고 잘못된 키 → 401 → 규칙 대체 ----
         sw.evaluate(
             """async () => {
-              await chrome.permissions.contains({origins:['https://api.openai.com/*']});
               const {settings} = await chrome.storage.local.get('settings');
               await chrome.storage.local.set({settings: {...settings, aiEnabled: true, provider: 'openai',
                 apiKey: 'sk-invalid-for-test', consentAt: new Date().toISOString()}});
             }"""
         )
-        label, toast = select_and_capture(chat, "m3")
-        results.append(("AI 활성화 → 버튼에 외부 전송 표시", "OpenAI로 전송" in label, label))
+        label, toast = drag_capture(page, chat, "m3")
+        results.append(("AI 활성화 → 버튼에 외부 전송 표시", "OpenAI로 전송" in label, label.replace("\n", " ")))
         results.append(("API 장애 → 규칙 분석으로 대체", "AI 실패로 대체" in toast, toast))
 
         archive = sw.evaluate("async () => (await chrome.storage.local.get('archive:test-room-1234'))['archive:test-room-1234']")
@@ -96,18 +138,16 @@ def main():
 
         # ---- 2-b) API 정상 응답 → LLM 결과 사용 ----
         api_mode["value"] = "ok"
-        _, toast = select_and_capture(chat, "m1")
+        toast = click_capture(page, chat, "m1")
         results.append(("API 정상 → AI 분석으로 저장", "AI 분석(openai)" in toast, toast))
-        # ---- 3) 사이드패널: 현재 탭을 제타 방으로 인식하도록 tabs.query만 테스트용으로 대체 ----
-        room_tab_id = sw.evaluate("async () => (await chrome.tabs.query({url: 'https://zeta-ai.io/*'}))[0].id")
-        panel = ctx.new_page()
-        panel.set_viewport_size({"width": 380, "height": 900})
-        panel.add_init_script(
-            f"""const _q = chrome.tabs.query.bind(chrome.tabs);
-                chrome.tabs.query = async () => [await chrome.tabs.get({room_tab_id})];"""
-        )
-        panel.goto(f"chrome-extension://{ext_id}/src/sidepanel/sidepanel.html")
+        page.keyboard.press("Escape")
+        panel.wait_for_selector("text=수집 모드 켜기")
+        results.append(("채팅에서 Esc → 수집 모드 꺼지고 패널 버튼 복귀", chat.locator(".zsa-badge").count() == 0, "ok"))
+
+        # ---- 3) 사이드패널 ----
         panel.wait_for_selector(".card")
+        panel.wait_for_selector("#link.ok")
+        results.append(("사이드패널 채팅 연결 표시", True, panel.inner_text("#link")))
         mode_text = panel.inner_text("#mode")
         results.append(("사이드패널 모드 표시(AI)", "AI · OpenAI" in mode_text, mode_text.replace("\n", " | ")))
         results.append(("대체 배지 표시", panel.locator(".badge-fallback").count() == 1, panel.locator(".badge-fallback").count()))
@@ -127,6 +167,14 @@ def main():
         inserted = chat.input_value("#input")
         results.append(("기억 텍스트가 *지문* 형식", memory.startswith("*[지금까지의 기억") and memory.endswith("*"), memory))
         results.append(("iframe 입력창에 삽입", inserted == memory, inserted[:60]))
+        # 사용자가 쓰던 문장이 있는 상태에서 두 번 넣어도 기억 블록은 하나만, 쓰던 문장은 유지
+        chat.fill("#input", "내가 쓰던 문장")
+        panel.click("text=입력창에 넣기")
+        panel.wait_for_timeout(300)
+        panel.click("text=입력창에 넣기")
+        panel.wait_for_timeout(300)
+        twice = chat.input_value("#input")
+        results.append(("두 번 넣어도 기억 블록 1개 + 쓰던 문장 유지", twice.count("[지금까지의 기억") == 1 and "내가 쓰던 문장" in twice, twice.replace("\n", " / ")[-40:]))
 
         # 수정 기능
         panel.locator(".card").nth(1).locator("button[title='수정']").click()

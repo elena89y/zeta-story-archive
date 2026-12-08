@@ -64,6 +64,17 @@ test('규칙 분석기: 영어 장면과 "이름:" 대사 형식', () => {
   assert.equal(a.relationships[0].change, 'down');
 });
 
+test('규칙 분석기: 영어 성+이름을 한 사람으로, Guest는 제외, 이름 Park을 장소로 오인하지 않음', () => {
+  const text = 'Park Sohyun leans against the doorframe with a smile, glancing at Guest. Joo Yihyun watches from the hallway, and Yihyun says nothing.';
+  const a = analyzeWithRules(text);
+  assert.deepEqual(a.characters, ['Park Sohyun', 'Joo Yihyun']);
+  assert.equal(a.location, 'hallway');
+});
+
+test('규칙 분석기: "방과 후"의 "방"을 장소로 잡지 않음', () => {
+  assert.equal(analyzeWithRules('방과 후에 서혁이 나를 불렀다. 할 말이 있다고 했다.').location, null);
+});
+
 // ② API 정상 응답 → LLM 결과 사용 -------------------------------------------------
 
 test('OpenAI 정상 응답이면 LLM 결과를 쓰고, 선택 텍스트만 보낸다', async () => {
